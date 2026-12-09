@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ShlikerSection: View {
     @ObservedObject var service: ScrollService
+    @ObservedObject var mouse: MouseService
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,6 +20,10 @@ struct ShlikerSection: View {
             )
 
             MenuCaption(text: "Trackpad and Magic Mouse keep their own direction")
+
+            MenuDivider()
+
+            pointerSection
 
             if service.needsAttention {
                 MenuItemRow(
@@ -39,12 +44,100 @@ struct ShlikerSection: View {
                 MenuCaption(text: "Remove jacksparrow from the list, then add it again")
                 MenuCaption(text: "Retrying every second — starts by itself once access lands")
             }
-
-            MenuDivider()
-
-            MenuCaption(text: "Inverted events: \(service.invertedEvents)")
         }
-        .onAppear { service.flushCounter() }
+    }
+
+    @ViewBuilder
+    private var pointerSection: some View {
+        MenuSectionHeader(title: "Pointer")
+
+        MenuItemRow(
+            title: "Custom pointer speed",
+            isChecked: mouse.customSpeed,
+            tooltip: "Override the tracking speed for every external mouse",
+            action: { mouse.setCustomSpeed(!mouse.customSpeed) }
+        )
+
+        if mouse.customSpeed {
+            sliderRow(
+                symbol: "cursorarrow.motionlines",
+                label: "Pointer speed",
+                value: Binding(get: { mouse.speed }, set: { mouse.setSpeed($0) }),
+                range: MouseService.speedRange,
+                text: mouse.speedLabel
+            )
+        }
+
+        if mouse.cursorSizeAvailable {
+            MenuItemRow(
+                title: "Custom pointer size",
+                isChecked: mouse.customCursorSize,
+                tooltip: "Make the pointer bigger, like Accessibility → Display → Pointer size",
+                action: { mouse.setCustomCursorSize(!mouse.customCursorSize) }
+            )
+
+            if mouse.customCursorSize {
+                sliderRow(
+                    symbol: "cursorarrow.rays",
+                    label: "Pointer size",
+                    value: Binding(get: { mouse.cursorSize }, set: { mouse.setCursorSize($0) }),
+                    range: CursorScale.range,
+                    text: mouse.cursorSizeLabel
+                )
+            }
+        }
+
+        MenuItemRow(
+            title: "Disable acceleration",
+            isChecked: mouse.disableAcceleration,
+            tooltip: "Linear pointer: the cursor moves exactly as far as the mouse does, at any speed",
+            action: { mouse.setDisableAcceleration(!mouse.disableAcceleration) }
+        )
+
+        if mouse.isOverriding {
+            MenuItemRow(
+                title: "Reset to system",
+                tooltip: "Put back the speed and acceleration from before jacksparrow touched them",
+                action: { mouse.resetToSystem() }
+            )
+        }
+
+        if let error = mouse.lastError {
+            MenuCaption(text: error)
+        } else {
+            MenuCaption(text: "Speed: all mouse, trackpad untouched · size: whole system")
+        }
+    }
+
+    private func sliderRow(
+        symbol: String,
+        label: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        text: String
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 9))
+                .foregroundStyle(MenuTheme.dimmedText)
+                .frame(width: MenuTheme.checkColumn, alignment: .leading)
+
+            Slider(value: value, in: range)
+            .controlSize(.mini)
+            .tint(MenuTheme.highlight)
+
+            Text(text)
+                .font(MenuTheme.captionFont)
+                .monospacedDigit()
+                .foregroundStyle(MenuTheme.secondaryText)
+                .frame(width: 38, alignment: .trailing)
+        }
+        .padding(.horizontal, MenuTheme.contentInset)
+        .padding(.vertical, 3)
+        .padding(.horizontal, MenuTheme.outerInset)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityValue(text)
     }
 
     private var accessDiagnostics: String {

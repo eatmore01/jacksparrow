@@ -13,7 +13,6 @@ final class ScrollService: ObservableObject {
 
     @Published private(set) var state: State = .stopped
     @Published private(set) var isEnabled = Defaults.bool(ScrollService.enabledKey, default: true)
-    @Published private(set) var invertedEvents = 0
     @Published private(set) var systemReportsAccess = AXIsProcessTrusted()
     @Published private(set) var attempts = 0
 
@@ -25,11 +24,6 @@ final class ScrollService: ObservableObject {
     private let logging = ProcessInfo.processInfo.environment["JS_SCROLLLOG"] == "1"
     private let logURL = URL(fileURLWithPath: "/tmp/jacksparrow-scroll.log")
     private var loggedLines = 0
-    private var seenContinuous = 0
-    private var seenDiscrete = 0
-    private var pendingCount = 0
-    private var lastPublish = Date.distantPast
-    private let publishInterval: TimeInterval = 0.1
 
     var statusTitle: String {
         switch state {
@@ -109,12 +103,6 @@ final class ScrollService: ObservableObject {
         startPermissionWatch()
     }
 
-    func flushCounter() {
-        guard pendingCount > 0 else { return }
-        invertedEvents += pendingCount
-        pendingCount = 0
-    }
-
     private func stopTap() {
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
@@ -152,11 +140,6 @@ final class ScrollService: ObservableObject {
         activate()
     }
 
-    fileprivate func logEvent(continuous: Int64, delta: Int64, point: Int64, fixed: Double) {
-        if continuous == 0 { seenDiscrete += 1 } else { seenContinuous += 1 }
-        log("scroll continuous=\(continuous) delta=\(delta) point=\(point) fixed=\(fixed) · discrete=\(seenDiscrete) continuousTotal=\(seenContinuous)")
-    }
-
     private func log(_ line: String) {
         guard logging, loggedLines < 200 else { return }
         loggedLines += 1
@@ -169,14 +152,6 @@ final class ScrollService: ObservableObject {
         } else {
             try? text.write(to: logURL, atomically: true, encoding: .utf8)
         }
-    }
-
-    fileprivate func countInverted() {
-        pendingCount += 1
-        let now = Date()
-        guard now.timeIntervalSince(lastPublish) >= publishInterval else { return }
-        lastPublish = now
-        flushCounter()
     }
 
     fileprivate func reenableAfterDisable() {
@@ -201,21 +176,19 @@ private func scrollTapCallback(
 
     guard type == .scrollWheel else { return Unmanaged.passUnretained(event) }
 
-    let continuous = event.getIntegerValueField(.scrollWheelEventIsContinuous)
+    guard event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0 else {
+        return Unmanaged.passUnretained(event)
+    }
+
+    // Read all three before writing any: setting DeltaAxis1 makes CGEvent recompute the
+    // point and fixed-point deltas, so reading them afterwards would flip them back.
     let delta = event.getIntegerValueField(.scrollWheelEventDeltaAxis1)
     let pointDelta = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
     let fixedDelta = event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
-
-    MainActor.assumeIsolated {
-        service.logEvent(continuous: continuous, delta: delta, point: pointDelta, fixed: fixedDelta)
-    }
-
-    guard continuous == 0 else { return Unmanaged.passUnretained(event) }
 
     event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: -delta)
     event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: -pointDelta)
     event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -fixedDelta)
 
-    MainActor.assumeIsolated { service.countInverted() }
     return Unmanaged.passUnretained(event)
 }

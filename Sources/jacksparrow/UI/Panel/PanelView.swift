@@ -45,7 +45,7 @@ struct PanelView: View {
         case .util(.timers):
             TimersSection(store: runtime.timers, chime: runtime.chime)
         case .util(.scrollInvert):
-            ShlikerSection(service: runtime.scroll)
+            ShlikerSection(service: runtime.scroll, mouse: runtime.mouse)
         case .util(.notes):
             NotesSection(service: runtime.notes)
         case .settings:

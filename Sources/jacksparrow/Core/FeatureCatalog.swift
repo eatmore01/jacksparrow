@@ -19,7 +19,7 @@ enum UtilFeature: String, CaseIterable, Hashable {
         switch self {
         case .keyboardRemap: return "Remap Alt and Cmd on external keyboards"
         case .timers:        return "Countdown timers with a stop limit"
-        case .scrollInvert:  return "Invert wheel scrolling on external mice, trackpad untouched"
+        case .scrollInvert:  return "Wheel inversion, pointer speed and acceleration for external mice"
         case .notes:         return "Scratch canvas with one line pinned to the menu bar"
         }
     }

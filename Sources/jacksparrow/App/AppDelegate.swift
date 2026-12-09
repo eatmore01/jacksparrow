@@ -60,6 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        runtime.flushPendingWork()
+        runtime.shutdown()
     }
 }

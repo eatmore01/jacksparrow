@@ -25,6 +25,7 @@ final class FeatureRuntime: ObservableObject {
         return store
     }()
     private(set) lazy var scroll = ScrollService()
+    private(set) lazy var mouse = MouseService()
 
     private lazy var bindings: [UtilFeature: () -> Void] = [
         .keyboardRemap: { [weak self] in
@@ -57,8 +58,10 @@ final class FeatureRuntime: ObservableObject {
             guard let self else { return }
             if UtilFeature.scrollInvert.isAvailable {
                 self.scroll.activate()
+                self.mouse.activate()
             } else {
                 self.scroll.deactivate()
+                self.mouse.deactivate()
             }
         }
     ]
@@ -81,11 +84,19 @@ final class FeatureRuntime: ObservableObject {
         if UtilFeature.notes.isAvailable {
             notes.reloadIfChangedOnDisk()
         }
+        if UtilFeature.scrollInvert.isAvailable {
+            mouse.reapply()
+        }
         guard UtilFeature.keyboardRemap.isAvailable else { return }
         keyboard.refreshSoon()
     }
 
     func flushPendingWork() {
         notesService?.flush()
+    }
+
+    func shutdown() {
+        flushPendingWork()
+        mouse.shutdown()
     }
 }
